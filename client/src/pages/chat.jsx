@@ -1,16 +1,23 @@
 import { useState } from "react"
-import axios from "axios"
 
 export default function Chat() {
   const [message, setMessage] = useState("")
   const [response, setResponse] = useState("")
 
   const sendMessage = async () => {
-    const res = await axios.post("https://chatbot-sotf.onrender.com/api/chat", {
-      message,
+    const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "")
+    const res = await fetch(`${apiBaseUrl}/api`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: message }),
     })
+    const data = await res.json()
 
-    setResponse(res.data.response)
+    if (!res.ok) {
+      throw new Error(data.error || data.reply || "The request could not be completed.")
+    }
+
+    setResponse(data.reply)
   }
 
   return (

@@ -2,6 +2,10 @@ const sendBtn = document.getElementById('send-btn');
 const userInput = document.getElementById('user-input');
 const chatBox = document.getElementById('chat-box');
 const historyList = document.getElementById('history-list');
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const MAX_HISTORY_ITEMS = 20;
+const MAX_HISTORY_LENGTH = 20000;
+const MAX_HISTORY_MESSAGE_LENGTH = 4000;
 
 let history = [];
 
@@ -18,6 +22,22 @@ function formatReply(text) {
     .trim();
 }
 
+function getRequestHistory() {
+  const recentHistory = history.slice(0, -1).slice(-MAX_HISTORY_ITEMS);
+  const boundedHistory = [];
+  let totalLength = 0;
+
+  for (const item of recentHistory.reverse()) {
+    const content = item.content.slice(0, MAX_HISTORY_MESSAGE_LENGTH);
+    if (totalLength + content.length > MAX_HISTORY_LENGTH) break;
+
+    boundedHistory.unshift({ role: item.role, content });
+    totalLength += content.length;
+  }
+
+  return boundedHistory;
+}
+
 async function sendMessage() {
   const message = userInput.value.trim();
   if (!message) return;
@@ -29,13 +49,17 @@ async function sendMessage() {
   showThinkingDots();
 
   try {
-const response = await fetch('https://chatbot-sotf.onrender.com/api',{
+const response = await fetch(`${API_BASE_URL}/api`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt: message, history })
+      body: JSON.stringify({ prompt: message, history: getRequestHistory() })
     });
 
     const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || data.reply || 'The request could not be completed.');
+    }
+
     const rawReply = data.reply || 'No response from AI.';
     const reply = formatReply(rawReply);
 
